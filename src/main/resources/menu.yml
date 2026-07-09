@@ -1,71 +1,85 @@
-#
-#  Меню — Как и что настраивается
-#
-#
-#  каждое меню это типо отдельная штука в menus:
-#  вот как примерно делать:
-#
-#  menus:
-#    МОЁ_МЕНЮ:                     - ну типо айди сам придумываешь
-#      title: "Название инвентаря" - это сверху как называется
-#      size: 27                    - размер
-#      command: "моякоманда"       - пишешь /моякоманда и откроется (не обязательно)
-#      items:
-#        МОЙ_ПРЕДМЕТ:              - тоже сам название даёшь
-#          slot: 13                - слот (0 это самый левый сверху)
-#          material: STONE         - какой предмет будет
-#          name: "&aНазвание"      - как будет называться
-#          lore:                   - описание (можно не писать)
-#            - "&7тут чо угодно"
-#            - "&7mFarmer :)"
-#          action: "..."           - что будет при нажатии (не обязательно)
-#
-#
-#  MATERIAL — Что писать
-#
-#
-#  material: GOLD_INGOT            - обычный предмет
-#  material: PLAYER_HEAD           - голова игрока
-#  material: "HEAD:eyJ0..."        - кастом голова (берёшь с сайта)
-#
-#
-#  ACTION — Что будет при нажатии
-#
-#
-#  action: "top"                   - типо открывает топ
-#  action: "cmd:say mfarmer v 1.3.3 by Limitely"        - игрок сам пишет команду
-#  action: "console:give {player} dirt" - от консоли выполняется
-#  action: "menu:name"             - откроет другое меню
-#
 menus:
   stats:
-    title: "&#74E38E&lСтатистика"
-    size: 27
+    title: "&#74E38E&lФермер"
+    size: 45
     command: "farmermenu"
 
     items:
-
       player_head:
         slot: 13
-        material: "HEAD:eyJ0ZXh0dXJlcyI6eyJTS0lOIjp7InVybCI6Imh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvYjE0NTNlNTQ0OTlkNWE1YzE1M2E0MjQ0ZDBmYzk1MWY4MWZjOTc1ZjcwYmRhNjhmODExYjVkNWZmNDBhOTQ3In19fQ=="
-        name: "&#74E38E&lВАША СТАТИСТИКА"
+        material: "PLAYER_HEAD"
+        name: "&#74E38E&lТЫ"
         lore:
           - "&8&m--------------------------"
-          - "&f Игрок: &#74E38E%mfarmer_name%"
-          - "&f В рюкзаке: &#74E38E%mfarmer_amount% шт."
+          - "&fНик: &#74E38E%mfarmer_name%"
+          - "&fГруппа: &#74E38E%mfarmer_group%"
+          - "&fРюкзак: &#74E38E%mfarmer_amount%&7/&#74E38E%mfarmer_capacity%"
           - ""
-          - "&#D674E3&lАКТИВНЫЕ МНОЖИТЕЛИ:"
-          - " &#D674E3• &fТекущий бонус: &#D674E3%mfarmer_multiplier%"
-          - " &#D674E3• &fЛичный буст: &7%mfarmer_local_boost_time%"
-          - " &#D674E3• &fГлобальный буст: &7%mfarmer_boost_time%"
+          - "&fСерия: &#FFD966%mfarmer_streak% &7(%mfarmer_streak_bonus%)"
+          - ""
+          - "&#D674E3&lБОНУСЫ:"
+          - " &7Множитель: &#D674E3%mfarmer_multiplier%"
+          - " &7Твой буст: &7%mfarmer_local_boost_time%"
+          - " &7Общий буст: &7%mfarmer_boost_time%"
           - "&8&m--------------------------"
+
+      crops:
+        slot: 22
+        material: WHEAT
+        name: "&#74E38E&lУРОЖАЙ"
+        lore:
+          - "&8&m--------------------------"
+          - " &fПшеница: &a%mfarmer_crop_wheat% &8| всего &7%mfarmer_stat_wheat%"
+          - " &fМорковь: &a%mfarmer_crop_carrots% &8| всего &7%mfarmer_stat_carrots%"
+          - " &fКартошка: &a%mfarmer_crop_potatoes% &8| всего &7%mfarmer_stat_potatoes%"
+          - " &fСвёкла: &a%mfarmer_crop_beetroots% &8| всего &7%mfarmer_stat_beetroots%"
+          - "&8&m--------------------------"
+
+      salary: # кнопка "сдать урожай"
+        slot: 30
+        material: EMERALD
+        name: "&#74E38E&lСДАТЬ"
+        lore:
+          - "&7Нажми — получишь"
+          - "&a%mfarmer_salary%"
+        action: "salary"
+
+      auto_sell:
+        slot: 29
+        material: HOPPER
+        name: "&#FFD966&lАВТОПРОДАЖА"
+        lore:
+          - "&7Статус: %mfarmer_auto_sell%"
+          - "&7Нажми, чтобы переключить"
+        action: "auto"
+
+      upgrade:
+        slot: 32
+        material: CHEST
+        name: "&#FFD966&lБОЛЬШЕ РЮКЗАК"
+        lore:
+          - "&7Нажми — купить место"
+          - "&fСейчас: &#FFD966+%mfarmer_bonus_slots%"
+        action: "upgrade"
 
       top:
         slot: 11
         material: GOLD_INGOT
-        name: "&#FFD966&lТОП ФЕРМЕРОВ"
+        name: "&#FFD966&lТОП"
+        lore:
+          - "&7Кто больше заработал"
+        action: "top"
+
+      quests:
+        slot: 15
+        material: WRITABLE_BOOK
+        name: "&#FFD966&lЗАДАНИЯ"
         lore:
           - "&8&m--------------------------"
-          - "&fПосмотреть лучших игроков"
+          - "&#74E38E&lНа сегодня:"
+          - "%mfarmer_daily_quests_block%"
+          - ""
+          - "&#D674E3&lНа неделю:"
+          - " &7Пшеница 3000: &f%mfarmer_quest_wheat_3000_progress%&7/&f%mfarmer_quest_wheat_3000_target% %mfarmer_quest_wheat_3000_done%"
+          - " &7Заработать 50000: &f%mfarmer_quest_earn_50000_progress%&7/&f%mfarmer_quest_earn_50000_target% %mfarmer_quest_earn_50000_done%"
           - "&8&m--------------------------"
-        action: "top"

@@ -2,5 +2,5 @@ package com.limitflow.mfarmer.model;
 
 import org.jetbrains.annotations.NotNull;
 
-public record GroupData(@NotNull String permission, double price, int capacity) {
+public record GroupData(@NotNull String permission, double price, int capacity, @NotNull String displayName) {
 }

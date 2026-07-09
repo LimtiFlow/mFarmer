@@ -1,5 +1,6 @@
 package com.limitflow.mfarmer;
 
+import com.limitflow.mfarmer.autosalary.AutoSalaryManager;
 import com.limitflow.mfarmer.backpack.BackpackManager;
 import com.limitflow.mfarmer.boost.BoostManager;
 import com.limitflow.mfarmer.command.FarmerCommand;
@@ -11,6 +12,9 @@ import com.limitflow.mfarmer.group.GroupManager;
 import com.limitflow.mfarmer.listener.BreakBlock;
 import com.limitflow.mfarmer.menu.Menu;
 import com.limitflow.mfarmer.menu.MenuListener;
+import com.limitflow.mfarmer.quest.QuestManager;
+import com.limitflow.mfarmer.stats.StatsManager;
+import com.limitflow.mfarmer.streak.StreakManager;
 import com.limitflow.mfarmer.utils.Expansion;
 import com.limitflow.mfarmer.utils.Region;
 import com.limitflow.mfarmer.utils.Update;
@@ -33,6 +37,10 @@ public class MFarmer extends JavaPlugin {
     private ConfigCache configCache;
     private GroupManager groupManager;
     private BoostManager boostManager;
+    private StatsManager statsManager;
+    private QuestManager questManager;
+    private StreakManager streakManager;
+    private AutoSalaryManager autoSalaryManager;
     private Menu menu;
     private BreakBlock breakBlockListener;
     private FarmEvent farmEvent;
@@ -53,6 +61,9 @@ public class MFarmer extends JavaPlugin {
         Region.init();
 
         this.backpackManager = new BackpackManager(this);
+        this.statsManager = new StatsManager(this);
+        this.questManager = new QuestManager(this);
+        this.streakManager = new StreakManager(this);
 
         loadPluginConfig();
 
@@ -60,6 +71,7 @@ public class MFarmer extends JavaPlugin {
         this.farmEvent = new FarmEvent(this);
         this.farmEvent.loadConfig();
 
+        this.autoSalaryManager = new AutoSalaryManager(this);
         this.menu = new Menu(this);
 
         new Update(this).check();
@@ -93,6 +105,10 @@ public class MFarmer extends JavaPlugin {
     public void onDisable() {
         if (expansion != null) expansion.shutdown();
         if (farmEvent != null) farmEvent.shutdown();
+        if (menu != null) menu.shutdown();
+        if (autoSalaryManager != null) autoSalaryManager.shutdown();
+        if (statsManager != null) statsManager.shutdown();
+        if (questManager != null) questManager.shutdown();
         if (breakBlockListener != null) breakBlockListener.cleanup();
         if (database != null) database.close();
         getLogger().info("MFarmer выключен. Данные сохранены.");
@@ -110,6 +126,9 @@ public class MFarmer extends JavaPlugin {
 
         if (menu != null) menu.loadConfig();
         if (farmEvent != null) farmEvent.loadConfig();
+        if (autoSalaryManager != null) autoSalaryManager.restart();
+        if (questManager != null) questManager.invalidateDailyPool();
+        if (breakBlockListener != null) breakBlockListener.refreshSoundCache();
     }
 
     private FileConfiguration loadMessagesConfig() {
@@ -123,13 +142,17 @@ public class MFarmer extends JavaPlugin {
         if (!file.exists()) saveResource(name, false);
     }
 
-    public static MFarmer getInstance() { return instance; }
-    public Database getDatabase()           { return database; }
-    public Economic getEconomyManager()     { return economyManager; }
-    public BackpackManager getBackpackManager() { return backpackManager; }
-    public ConfigCache getConfigCache()     { return configCache; }
-    public GroupManager getGroupManager()   { return groupManager; }
-    public BoostManager getBoostManager()   { return boostManager; }
-    public Menu getMenu()                   { return menu; }
-    public FarmEvent getFarmEvent()         { return farmEvent; }
+    public static MFarmer getInstance()            { return instance; }
+    public Database getDatabase()                  { return database; }
+    public Economic getEconomyManager()            { return economyManager; }
+    public BackpackManager getBackpackManager()    { return backpackManager; }
+    public ConfigCache getConfigCache()            { return configCache; }
+    public GroupManager getGroupManager()          { return groupManager; }
+    public BoostManager getBoostManager()          { return boostManager; }
+    public StatsManager getStatsManager()          { return statsManager; }
+    public QuestManager getQuestManager()          { return questManager; }
+    public StreakManager getStreakManager()        { return streakManager; }
+    public AutoSalaryManager getAutoSalaryManager(){ return autoSalaryManager; }
+    public Menu getMenu()                          { return menu; }
+    public FarmEvent getFarmEvent()                { return farmEvent; }
 }

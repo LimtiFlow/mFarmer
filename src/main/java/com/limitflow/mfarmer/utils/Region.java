@@ -5,10 +5,10 @@ import com.sk89q.worldguard.WorldGuard;
 import com.sk89q.worldguard.protection.regions.RegionContainer;
 import com.sk89q.worldguard.protection.regions.RegionQuery;
 import org.bukkit.Bukkit;
+import org.bukkit.Location;
 import org.bukkit.entity.Player;
 
 import java.util.Collection;
-import java.util.HashSet;
 import java.util.Set;
 
 public class Region {
@@ -36,6 +36,10 @@ public class Region {
     }
 
     public static boolean isInRegion(Player player, Collection<String> regionNames) {
+        return isInRegion(player.getLocation(), regionNames);
+    }
+
+    public static boolean isInRegion(Location location, Collection<String> regionNames) {
 
         if (!enabled || query == null) {
             return true;
@@ -45,21 +49,25 @@ public class Region {
             return false;
         }
 
-        Set<String> names = new HashSet<>();
-        for (String name : regionNames) {
-            names.add(name.toLowerCase());
-        }
-
-        var regions = query.getApplicableRegions(
-                BukkitAdapter.adapt(player.getLocation())
-        );
+        var regions = query.getApplicableRegions(BukkitAdapter.adapt(location));
 
         for (var region : regions) {
-            if (names.contains(region.getId().toLowerCase())) {
+            if (containsIgnoreCase(regionNames, region.getId())) {
                 return true;
             }
         }
 
+        return false;
+    }
+
+    private static boolean containsIgnoreCase(Collection<String> names, String id) {
+        if (names instanceof Set<String> set) {
+
+            return set.contains(id.toLowerCase());
+        }
+        for (String name : names) {
+            if (name.equalsIgnoreCase(id)) return true;
+        }
         return false;
     }
 

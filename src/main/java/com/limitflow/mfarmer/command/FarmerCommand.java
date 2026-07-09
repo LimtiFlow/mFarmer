@@ -2,10 +2,9 @@ package com.limitflow.mfarmer.command;
 
 import com.limitflow.mfarmer.MFarmer;
 import com.limitflow.mfarmer.database.Database;
-import com.limitflow.mfarmer.model.GroupData;
+import com.limitflow.mfarmer.salary.SalaryService;
 import com.limitflow.mfarmer.utils.Message;
 import org.bukkit.Bukkit;
-import org.bukkit.Material;
 import org.bukkit.command.*;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
@@ -37,7 +36,7 @@ public class FarmerCommand implements CommandExecutor, TabCompleter {
 
         if (args.length == 0) {
             if (sender instanceof Player player) plugin.getMenu().openMenu(player);
-            else sender.sendMessage("Only players.");
+            else sender.sendMessage(plugin.getConfigCache().getMessage("only_players"));
             return true;
         }
 
@@ -53,6 +52,7 @@ public class FarmerCommand implements CommandExecutor, TabCompleter {
                 else plugin.getConfigCache().getMessageList("help_admin").forEach(sender::sendMessage);
             }
             case "salary"     -> { if (sender instanceof Player p) handleSalary(p); }
+            case "auto"       -> { if (sender instanceof Player p) handleAutoToggle(p); }
             case "upgrade"    -> { if (sender instanceof Player p) handleUpgrade(p); }
             case "top"        -> { if (sender instanceof Player p) handleTop(p); }
             case "giveboost"  -> handleGiveBoost(sender, args);
@@ -73,8 +73,11 @@ public class FarmerCommand implements CommandExecutor, TabCompleter {
                                       @NotNull String[] args) {
         if (args.length == 1) {
             List<String> base = new ArrayList<>(List.of(
-                    "help", "salary", "upgrade", "top", "menu", "reload"
+                    "help", "salary", "auto", "upgrade", "top", "menu", "reload"
             ));
+            if (sender.hasPermission("mfarmer.admin")) {
+                base.addAll(List.of("giveboost", "adminboost", "stopboost", "event"));
+            }
             return filter(base, args[0]);
         }
         if (args.length == 2) {
@@ -89,54 +92,38 @@ public class FarmerCommand implements CommandExecutor, TabCompleter {
             if (sub.equals("event") && sender.hasPermission("mfarmer.admin")) {
                 return filter(List.of("start", "stop"), args[1]);
             }
+            if (sub.equals("menu")) {
+                return filter(new ArrayList<>(plugin.getMenu().getDefaultMenuId() != null
+                        ? List.of(plugin.getMenu().getDefaultMenuId()) : List.of()), args[1]);
+            }
         }
         if (args.length == 3 && args[0].toLowerCase().contains("boost")) {
-            return List.of("1.5", "2.0", "5.0", "10.0");
+            return filter(List.of("1.5", "2.0", "5.0", "10.0"), args[2]);
         }
-        if (args.length == 4 && args[0].toLowerCase().contains("boost")) {
-            return List.of("5", "10", "30", "60");
+        if (args.length == 4 && args[0].toLowerCase().equals("giveboost")) {
+            return filter(List.of("5", "10", "30", "60"), args[3]);
+        }
+        if (args.length == 3 && args[0].toLowerCase().equals("adminboost")) {
+            return filter(List.of("5", "10", "30", "60"), args[2]);
         }
         return List.of();
     }
 
     private List<String> filter(List<String> list, String prefix) {
-        return list.stream().filter(s -> s.startsWith(prefix.toLowerCase())).toList();
+        if (prefix.isEmpty()) return list;
+        return list.stream().filter(s -> s.toLowerCase().startsWith(prefix.toLowerCase())).toList();
     }
 
     private void handleSalary(Player player) {
-        UUID uuid = player.getUniqueId();
-        int amount = plugin.getBackpackManager().getAmount(uuid);
+        SalaryService.pay(plugin, player, true);
+    }
 
-        if (amount <= 0) {
-            player.sendMessage(plugin.getConfigCache().getMessage("salary_fail"));
-            return;
-        }
-
-        GroupData group = plugin.getGroupManager().getGroup(player);
-        if (group == null) return;
-
-        double boostMultiplier = plugin.getBoostManager().getMultiplier(uuid)
-                * plugin.getFarmEvent().getMultiplier();
-
-        double total = 0;
-        for (var entry : plugin.getBackpackManager().getCropAmounts(uuid).entrySet()) {
-            var cropConfig = plugin.getConfigCache().getCropConfig(entry.getKey());
-            double cropMult = cropConfig != null ? cropConfig.priceMultiplier() : 1.0;
-            total += group.price() * entry.getValue() * cropMult * boostMultiplier;
-        }
-
-        if (!Double.isFinite(total) || total < 0) total = 0;
-
-        plugin.getEconomyManager().deposit(player, total);
-        plugin.getDatabase().addEarned(uuid, total);
-        plugin.getBackpackManager().clear(uuid);
-
-        String formatted = plugin.getConfigCache().formatMoney(total)
-                + " " + plugin.getConfigCache().getCurrencySymbol();
-
-        player.sendMessage(plugin.getConfigCache().getMessage("salary_success")
-                .replace("{amount}", String.valueOf(amount))
-                .replace("{money}", formatted));
+    private void handleAutoToggle(Player player) {
+        boolean enabled = plugin.getAutoSalaryManager().toggle(player.getUniqueId());
+        String key = enabled ? "auto_sell_enabled" : "auto_sell_disabled";
+        player.sendMessage(plugin.getConfigCache().getMessage(key,
+                enabled ? "&aАвтопродажа включена." : "&7Автопродажа выключена."));
+        plugin.getMenu().refreshIfOpen(player);
     }
 
     private void handleUpgrade(Player player) {
@@ -172,6 +159,8 @@ public class FarmerCommand implements CommandExecutor, TabCompleter {
         int newExtra = plugin.getBackpackManager().getExtraCapacity(uuid);
         player.sendMessage(plugin.getConfigCache().getMessage("upgrade_success")
                 .replace("{bonus}", String.valueOf(newExtra)));
+
+        plugin.getMenu().refreshIfOpen(player);
     }
 
     private void handleTop(Player player) {
@@ -185,7 +174,7 @@ public class FarmerCommand implements CommandExecutor, TabCompleter {
             for (int i = 0; i < entries.size(); i++) {
                 Database.TopEntry entry = entries.get(i);
                 String name = Bukkit.getOfflinePlayer(entry.uuid()).getName();
-                if (name == null) name = plugin.getConfigCache().getMessage("top_unknown", "Unknown");
+                if (name == null) name = plugin.getConfigCache().getMessage("top_unknown", "Неизвестно");
 
                 String medal = switch (i) {
                     case 0 -> plugin.getConfigCache().getMessage("top_medal_1", "&6#1");
@@ -218,17 +207,16 @@ public class FarmerCommand implements CommandExecutor, TabCompleter {
             return;
         }
         if (args.length < 2) {
-            sender.sendMessage("§cИспользование: /mfarmer event <start|stop>");
+            sender.sendMessage(plugin.getConfigCache().getMessage("usage_event"));
             return;
         }
-        String starterName = sender instanceof Player p ? p.getName() : "Консоль";
+        String starterName = sender instanceof Player p ? p.getName() : "Сервер";
         switch (args[1].toLowerCase()) {
             case "start" -> plugin.getFarmEvent().start(starterName);
             case "stop"  -> plugin.getFarmEvent().stop();
-            default      -> sender.sendMessage("§cИспользование: /mfarmer event <start|stop>");
+            default      -> sender.sendMessage(plugin.getConfigCache().getMessage("usage_event"));
         }
     }
-
 
     private void handleGiveBoost(CommandSender sender, String[] args) {
         if (!sender.hasPermission("mfarmer.admin")) {
@@ -236,16 +224,16 @@ public class FarmerCommand implements CommandExecutor, TabCompleter {
             return;
         }
         if (args.length < 4) {
-            sender.sendMessage("§cИспользование: /mfarmer giveboost <игрок> <множитель> <минуты>");
+            sender.sendMessage(plugin.getConfigCache().getMessage("usage_giveboost"));
             return;
         }
         Player target = Bukkit.getPlayer(args[1]);
-        if (target == null) { sender.sendMessage("§cИгрок не найден."); return; }
+        if (target == null) { sender.sendMessage(plugin.getConfigCache().getMessage("player_not_found")); return; }
         double mult; int mins;
         try {
             mult = Double.parseDouble(args[2]);
             mins = Integer.parseInt(args[3]);
-        } catch (NumberFormatException e) { sender.sendMessage("§cНекорректные числа."); return; }
+        } catch (NumberFormatException e) { sender.sendMessage(plugin.getConfigCache().getMessage("bad_numbers")); return; }
         mult = Math.max(BOOST_MULT_MIN, Math.min(BOOST_MULT_MAX, mult));
         mins = Math.max(BOOST_MINS_MIN, Math.min(BOOST_MINS_MAX, mins));
         plugin.getBoostManager().setLocalBoost(target.getUniqueId(), mult, mins);
@@ -257,14 +245,14 @@ public class FarmerCommand implements CommandExecutor, TabCompleter {
             return;
         }
         if (args.length < 3) {
-            sender.sendMessage("§cИспользование: /mfarmer adminboost <множитель> <минуты>");
+            sender.sendMessage(plugin.getConfigCache().getMessage("usage_adminboost"));
             return;
         }
         double mult; int mins;
         try {
             mult = Double.parseDouble(args[1]);
             mins = Integer.parseInt(args[2]);
-        } catch (NumberFormatException e) { sender.sendMessage("§cНекорректные числа."); return; }
+        } catch (NumberFormatException e) { sender.sendMessage(plugin.getConfigCache().getMessage("bad_numbers")); return; }
         mult = Math.max(BOOST_MULT_MIN, Math.min(BOOST_MULT_MAX, mult));
         mins = Math.max(BOOST_MINS_MIN, Math.min(BOOST_MINS_MAX, mins));
         plugin.getBoostManager().setGlobalBoost(mult, mins);
@@ -277,12 +265,13 @@ public class FarmerCommand implements CommandExecutor, TabCompleter {
         }
         if (args.length >= 2) {
             Player target = Bukkit.getPlayer(args[1]);
-            if (target == null) { sender.sendMessage("§cИгрок не найден."); return; }
+            if (target == null) { sender.sendMessage(plugin.getConfigCache().getMessage("player_not_found")); return; }
             plugin.getBoostManager().stopLocalBoost(target.getUniqueId());
-            sender.sendMessage("§aЛичный буст для " + target.getName() + " остановлен.");
+            sender.sendMessage(plugin.getConfigCache().getMessage("boost_stopped_local")
+                    .replace("{player}", target.getName()));
         } else {
             plugin.getBoostManager().stopGlobalBoost();
-            sender.sendMessage("§aГлобальный буст остановлен.");
+            sender.sendMessage(plugin.getConfigCache().getMessage("boost_stopped_global"));
         }
     }
 

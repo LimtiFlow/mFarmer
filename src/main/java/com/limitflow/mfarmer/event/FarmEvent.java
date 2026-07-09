@@ -8,9 +8,9 @@ import org.bukkit.scheduler.BukkitTask;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.Map;
 
 public class FarmEvent {
 
@@ -18,15 +18,17 @@ public class FarmEvent {
 
     private final MFarmer plugin;
 
-    private State state = State.IDLE;
+    private volatile State state = State.IDLE;
     private double eventMultiplier = 2.0;
     private int eventDurationMinutes = 30;
-    private long endTime = 0;
+    private volatile long endTime = 0;
 
     private BukkitTask schedulerTask;
     private BukkitTask countdownTask;
 
-    private final Map<UUID, Integer> eventHarvest = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<UUID, Integer> eventHarvest = new ConcurrentHashMap<>();
+
+    private String lastCheckedMinute = "";
 
     public FarmEvent(MFarmer plugin) {
         this.plugin = plugin;
@@ -46,10 +48,12 @@ public class FarmEvent {
 
         schedulerTask = Bukkit.getScheduler().runTaskTimerAsynchronously(plugin, () -> {
             String now = LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm"));
+            if (now.equals(lastCheckedMinute)) return;
+            lastCheckedMinute = now;
             if (times.contains(now) && state == State.IDLE) {
                 Bukkit.getScheduler().runTask(plugin, () -> start(null));
             }
-        }, 20L, 20L * 30);
+        }, 20L, 20L);
     }
 
     public void start(String starterName) {
@@ -91,17 +95,20 @@ public class FarmEvent {
     private void announceWinner() {
         if (eventHarvest.isEmpty()) return;
 
-        UUID winnerUuid = eventHarvest.entrySet().stream()
-                .max(Map.Entry.comparingByValue())
-                .map(Map.Entry::getKey)
-                .orElse(null);
-
+        UUID winnerUuid = null;
+        int max = -1;
+        for (Map.Entry<UUID, Integer> e : eventHarvest.entrySet()) {
+            if (e.getValue() > max) {
+                max = e.getValue();
+                winnerUuid = e.getKey();
+            }
+        }
         if (winnerUuid == null) return;
 
         String winnerName = Bukkit.getOfflinePlayer(winnerUuid).getName();
-        if (winnerName == null) winnerName = "Unknown";
+        if (winnerName == null) winnerName = plugin.getConfigCache().getMessage("top_unknown", "Неизвестно");
 
-        int harvested = eventHarvest.get(winnerUuid);
+        int harvested = max;
         String rewardCommands = plugin.getConfigCache().getEventWinnerCommands();
 
         String msg = plugin.getConfigCache().getMessage("event_winner_broadcast")
@@ -125,22 +132,14 @@ public class FarmEvent {
         eventHarvest.merge(uuid, amount, Integer::sum);
     }
 
-    public boolean isActive() {
-        return state == State.ACTIVE;
-    }
-
-    public double getMultiplier() {
-        return state == State.ACTIVE ? eventMultiplier : 1.0;
-    }
+    public boolean isActive()          { return state == State.ACTIVE; }
+    public double getMultiplier()      { return state == State.ACTIVE ? eventMultiplier : 1.0; }
+    public int getPlayerHarvest(UUID uuid) { return eventHarvest.getOrDefault(uuid, 0); }
 
     public String getRemainingTime() {
         if (state == State.IDLE) return "00:00";
         long sec = Math.max(0, (endTime - System.currentTimeMillis()) / 1000);
         return String.format("%02d:%02d", sec / 60, sec % 60);
-    }
-
-    public int getPlayerHarvest(UUID uuid) {
-        return eventHarvest.getOrDefault(uuid, 0);
     }
 
     public void shutdown() {

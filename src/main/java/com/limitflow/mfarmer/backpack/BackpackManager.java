@@ -8,12 +8,15 @@ import java.util.Collections;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicInteger;
 
 public class BackpackManager {
 
     private final MFarmer plugin;
     private final Map<UUID, Map<Material, Integer>> backpack = new ConcurrentHashMap<>();
     private final Map<UUID, Integer> extraCapacityCache = new ConcurrentHashMap<>();
+
+    private final Map<UUID, AtomicInteger> amountCache = new ConcurrentHashMap<>();
 
     public BackpackManager(MFarmer plugin) {
         this.plugin = plugin;
@@ -30,12 +33,12 @@ public class BackpackManager {
         savePlayerState(uuid);
         backpack.remove(uuid);
         extraCapacityCache.remove(uuid);
+        amountCache.remove(uuid);
     }
 
     public int getAmount(UUID uuid) {
-        Map<Material, Integer> crops = backpack.get(uuid);
-        if (crops == null) return 0;
-        return crops.values().stream().mapToInt(Integer::intValue).sum();
+        AtomicInteger counter = amountCache.get(uuid);
+        return counter == null ? 0 : counter.get();
     }
 
     public Map<Material, Integer> getCropAmounts(UUID uuid) {
@@ -46,15 +49,19 @@ public class BackpackManager {
     public void addItem(UUID uuid, Material material) {
         backpack.computeIfAbsent(uuid, k -> new ConcurrentHashMap<>())
                 .merge(material, 1, Integer::sum);
+        amountCache.computeIfAbsent(uuid, k -> new AtomicInteger(0)).incrementAndGet();
     }
 
     public void addItem(UUID uuid, Material material, int amount) {
         backpack.computeIfAbsent(uuid, k -> new ConcurrentHashMap<>())
                 .merge(material, amount, Integer::sum);
+        amountCache.computeIfAbsent(uuid, k -> new AtomicInteger(0)).addAndGet(amount);
     }
 
     public void clear(UUID uuid) {
         backpack.remove(uuid);
+        AtomicInteger counter = amountCache.get(uuid);
+        if (counter != null) counter.set(0);
     }
 
     public int getBaseCapacity(UUID uuid) {

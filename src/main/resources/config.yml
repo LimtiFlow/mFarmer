@@ -1,6 +1,5 @@
 database:
   type: sqlite
-  # настройки MySQL при type: mysql
   host: localhost
   port: 3306
   name: mfarmer
@@ -8,51 +7,59 @@ database:
   password: ""
 
 settings:
-  # регионы (можно указать несколько)
   regions:
-    - "farmer_zone"
-  # время до восстановления пшеницы (в секундах)
-  restoreDelay: 20
-  # звук при сборе
-  sound:
+    - "farmer_zone" # названия регионов
+  restoreDelay: 20 # через сколько секунд грядка вырастет заново
+  sound: # звук когда игрок собирает урожай
     type: "ENTITY_ITEM_PICKUP"
     volume: 1.0
     pitch: 1.2
+  restoreFx: # эффект когда грядка восстанавливается
+    enabled: true
+    particle: "VILLAGER_HAPPY"
+    particleCount: 6
+    sound: "BLOCK_CROP_BREAK"
+    soundVolume: 0.6
+    soundPitch: 1.1
+  questCompleteFx: # эффект когда игрок выполнил задание
+    enabled: true
+    particle: "TOTEM"
+    particleCount: 25
+    sound: "ENTITY_PLAYER_LEVELUP"
+    soundVolume: 1.0
+    soundPitch: 1.0
 
-# настройка валюты
-# provider: vault или playerpoints
-# symbol — символ валюты рядом с суммой
-# format — формат числа
-# decimalSeparator — разделитель дробной части (, для рублей)
-# groupingSeparator — разделитель тысяч (пробел для рублей)
 currency:
-  provider: "playerpoints"
-  symbol: "₽"
-  format: "#,##0.00"
-  decimalSeparator: ","
-  groupingSeparator: " "
+  provider: "vault" # плагин экономики, обычно vault
+  symbol: "₽" # какой значок денег показывать
+  format: "#,##0.00" # формат числа
+  decimalSeparator: "," # разделитель копеек
+  groupingSeparator: " " # разделитель тысяч (пробел между цифрами)
 
-# настройка групп, цена умножается на priceMultiplier из категории crops
+# Можешь добавлять свои группы, просто скопируй блок и поменяй название
 groups:
   default:
-    permission: ""
-    price: 1.5
-    capacity: 64
-  vip:
-    permission: "mfarmer.vip"
+    displayName: "Обычный" # как называется группа в меню
+    permission: "" # права нужны, чтобы попасть в группу (пусто = у всех есть)
+    price: 1.5 # цена продажи урожая для этой группы
+    capacity: 64 # сколько урожая влезает в рюкзак
+  test1:
+    displayName: "test1"
+    permission: "mfarmer.test1"
     price: 2.5
     capacity: 128
-  premium:
-    permission: "mfarmer.premium"
+  test2:
+    displayName: "test2"
+    permission: "mfarmer.test2"
     price: 4.0
     capacity: 256
 
-# культуры, поддерживаются только те что тут написаны
+# Список культур которые можно фармить и их цена
 crops:
   wheat:
-    material: WHEAT
-    priceMultiplier: 1.0
-    displayName: "Пшеница"
+    material: WHEAT # блок
+    priceMultiplier: 1.0 # множитель цены
+    displayName: "Пшеница" # название в чате и меню
   carrots:
     material: CARROTS
     priceMultiplier: 1.2
@@ -66,26 +73,134 @@ crops:
     priceMultiplier: 0.9
     displayName: "Свёкла"
 
-# настройки для апгрейда рюкзака
+# Настройки апгрейда рюкзака
 upgrade:
-  # начальная стоимость первого апгрейда
-  baseCost: 1000.0
-  # доп.стоимость к последующим
-  costPerSlot: 10.0
-  # кол-во слотов за один апгрейд
-  slotsPerLevel: 10
-  # максимум дополнительных слотов (0 = без ограничения)
-  maxExtraCapacity: 0
+  baseCost: 1000.0 # сколько стоит первый апгрейд
+  costPerSlot: 10.0 # на сколько дороже становится каждый следующий слот
+  slotsPerLevel: 10 # сколько слотов даёт один апгрейд
+  maxExtraCapacity: 0 # максимум доп. слотов 0 = без ограничения
 
-# настройки фарм-ивента
-# multiplier — множитель зарплаты во время ивента
-# duration-minutes — длительность в минутах
-# schedule — автозапуск по времени (HH:mm), оставьте пустым для ручного запуска
-# winner-commands — команды победителю через ({player}, {amount})
+# Ивент с бустом урожая, который можно запускать вручную или по расписанию
 event:
-  multiplier: 2.0
-  duration-minutes: 30
-  schedule:
+  multiplier: 2.0 # во сколько раз увеличивается награда во время ивента
+  duration-minutes: 30 # сколько минут длится ивент
+  schedule: # время когда ивент запускается сам, по часам сервера
     - "12:00"
     - "20:00"
-  winner-commands: "money give {player} 1"
+  winner-commands: "money give {player} 1" # команда для победителя ивента, {player} — это ник игрока
+
+# Серия (стрик) - бонус за то что игрок фармит подряд без перерыва
+streak:
+  enabled: true # включить систему серий
+  timeoutSeconds: 3 # сколько секунд можно не фармить, чтобы серия не сбросилась
+  threshold: 50 # сколько нужно собрать подряд чтобы получить бонус
+  bonusMultiplier: 1.1 # множитель награды при активной серии
+  resetOnSalary: true # сбрасывать серию когда игрок сдаёт урожай
+
+auto-salary:
+  onFull: true # продавать автоматически когда рюкзак полный
+  intervalSeconds: 0 # продавать каждые N секунд (0 = выключено, продажа только по заполнению)
+
+menu:
+  refreshTicks: 10 # как часто обновляется меню (в тиках, 20 тиков = 1 секунда)
+
+quests:
+  daily-pool-size: 3 # сколько заданий выдаётся игроку в день
+  seed: 482913 # любое число, поменяй если хочешь другой набор заданий на день без изменения остального
+
+  daily:
+    wheat_500:
+      type: harvest # тип задания
+      crop: wheat # какую культуру собирать
+      amount: 500 # сколько нужно собрать
+      reward-commands: # команда-награда, {player} - ник игрока
+        - "points give {player} 50"
+    wheat_1000:
+      type: harvest
+      crop: wheat
+      amount: 1000
+      reward-commands:
+        - "points give {player} 100"
+    carrots_400:
+      type: harvest
+      crop: carrots
+      amount: 400
+      reward-commands:
+        - "points give {player} 50"
+    carrots_800:
+      type: harvest
+      crop: carrots
+      amount: 800
+      reward-commands:
+        - "points give {player} 100"
+    potatoes_400:
+      type: harvest
+      crop: potatoes
+      amount: 400
+      reward-commands:
+        - "points give {player} 50"
+    potatoes_800:
+      type: harvest
+      crop: potatoes
+      amount: 800
+      reward-commands:
+        - "points give {player} 100"
+    beetroots_300:
+      type: harvest
+      crop: beetroots
+      amount: 300
+      reward-commands:
+        - "points give {player} 50"
+    beetroots_600:
+      type: harvest
+      crop: beetroots
+      amount: 600
+      reward-commands:
+        - "points give {player} 100"
+    farmer_day: # тип harvest_any - собрать любую культуру, без разницы какую
+      type: harvest_any
+      amount: 300
+      reward-commands:
+        - "points give {player} 30"
+    farmer_day_big:
+      type: harvest_any
+      amount: 800
+      reward-commands:
+        - "points give {player} 80"
+    farmer_day_huge:
+      type: harvest_any
+      amount: 1500
+      reward-commands:
+        - "points give {player} 150"
+    earn_2000: # тип earn — заработать деньги
+      type: earn
+      amount: 2000
+      reward-commands:
+        - "points give {player} 40"
+    earn_5000:
+      type: earn
+      amount: 5000
+      reward-commands:
+        - "points give {player} 100"
+    earn_10000:
+      type: earn
+      amount: 10000
+      reward-commands:
+        - "points give {player} 200"
+    earn_20000:
+      type: earn
+      amount: 20000
+      reward-commands:
+        - "points give {player} 400"
+  weekly: # то же самое, но задания на неделю
+    wheat_3000:
+      type: harvest
+      crop: wheat
+      amount: 3000
+      reward-commands:
+        - "points give {player} 200"
+    earn_50000:
+      type: earn
+      amount: 50000
+      reward-commands:
+        - "points give {player} 500"

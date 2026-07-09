@@ -42,7 +42,8 @@ public class BoostManager {
     }
 
     private void loadGlobalBoostFromDb() {
-        Thread thread = new Thread(() -> {
+
+        Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
             double[] data = plugin.getDatabase().loadGlobalBoost();
             if (data == null) return;
             double mult = data[0];
@@ -55,9 +56,7 @@ public class BoostManager {
                 globalBoostEndTime = 0;
                 plugin.getDatabase().saveGlobalBoost(1.0, 0);
             }
-        }, "mFarmer-boost-load");
-        thread.setDaemon(true);
-        thread.start();
+        });
     }
 
     public void loadPlayerBoost(UUID uuid) {
@@ -110,22 +109,37 @@ public class BoostManager {
             if (now < boost.endTime()) {
                 result *= boost.multiplier();
             } else {
+
                 localBoosts.remove(uuid);
-                plugin.getDatabase().saveLocalBoost(uuid, 1.0, 0);
+                Bukkit.getScheduler().runTaskAsynchronously(plugin,
+                        () -> plugin.getDatabase().saveLocalBoost(uuid, 1.0, 0));
             }
         }
 
         return result;
     }
 
-    public String getGlobalRemainingTime() {
-        return format(globalBoostEndTime);
+    public boolean hasGlobalBoost() {
+        return System.currentTimeMillis() < globalBoostEndTime;
     }
+
+    public boolean hasLocalBoost(UUID uuid) {
+        PersonalBoost b = localBoosts.get(uuid);
+        return b != null && System.currentTimeMillis() < b.endTime();
+    }
+
+    public double getGlobalMultiplier()        { return globalMultiplier; }
+    public String getGlobalRemainingTime()     { return format(globalBoostEndTime); }
 
     public String getLocalRemainingTime(UUID uuid) {
         PersonalBoost b = localBoosts.get(uuid);
         if (b == null) return "00:00";
         return format(b.endTime());
+    }
+
+    public double getLocalMultiplier(UUID uuid) {
+        PersonalBoost b = localBoosts.get(uuid);
+        return b != null ? b.multiplier() : 1.0;
     }
 
     private String format(long endTime) {
